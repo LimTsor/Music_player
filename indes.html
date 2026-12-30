@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Мой Плеер</title>
+<style>
+  :root {
+    --bg: #0a0a0d;
+    --bg-2: #12121a;
+    --surface: #14141c;
+    --surface-2: #1e1e28;
+    --surface-3: #2a2a38;
+    --border: #2a2a38;
+    --primary: #8b5cf6;
+    --primary-light: #a78bfa;
+    --primary-dark: #7c3aed;
+    --primary-soft: rgba(139, 92, 246, 0.15);
+    --text: #f5f5f7;
+    --text-muted: #9898a6;
+    --text-dim: #6b6b7a;
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.15);
+    --success: #22c55e;
+    --radius: 14px;
+    --radius-sm: 10px;
+    --radius-lg: 20px;
+    --radius-full: 999px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    font-size: 15px;
+    user-select: none;
+  }
+  body {
+    padding-bottom: 190px;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 0%, rgba(139, 92, 246, 0.10), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  .icon {
+    width: 20px; height: 20px;
+    stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+  .icon.fill { fill: currentColor; stroke: none; }
+
+  /* ===== Header ===== */
+  header {
+    padding: 20px 16px 16px;
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(10, 10, 13, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.04);
+  }
+  h1 {
+    font-size: 22px; font-weight: 700; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(90deg, #c4b5fd, #8b5cf6);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+  }
+  h1 .icon { color: var(--primary); width: 24px; height: 24px; }
+
+  .upload-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 14px; border: none; border-radius: var(--radius-sm);
+    background: var(--surface-2); color: var(--text);
+    font-size: 14px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn .icon { width: 18px; height: 18px; }
+  .btn:hover { background: var(--surface-3); }
+  .btn:active { transform: scale(0.96); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+    color: white;
+    box-shadow: 0 4px 16px rgba(139, 92, 246, 0.35);
+  }
+  .btn.primary:hover { box-shadow: 0 4px 22px rgba(139, 92, 246, 0.55); }
+  .btn.danger { background: var(--danger-soft); color: var(--danger); }
+  .btn.danger:hover { background: var(--danger); color: white; }
+  .btn.small { padding: 7px 11px; font-size: 12.5px; border-radius: 8px; }
+  .btn.small .icon { width: 15px; height: 15px; }
+  .btn.active {
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+    color: white; box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4);
+  }
+  input[type=file] { display: none; }
+
+  /* ===== Playlists bar ===== */
+  .playlists {
+    padding: 16px 16px 8px; display: flex; gap: 8px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .playlists::-webkit-scrollbar { display: none; }
+  .pl-tab {
+    padding: 8px 16px; background: var(--surface-2);
+    border-radius: var(--radius-full); color: var(--text-muted);
+    font-size: 14px; font-weight: 500; white-space: nowrap;
+    cursor: pointer; border: 1px solid transparent;
+    transition: all 0.15s; flex-shrink: 0;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pl-tab .icon { width: 16px; height: 16px; }
+  .pl-tab:hover { background: var(--surface-3); color: var(--text); }
+  .pl-tab.active {
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+    color: white; box-shadow: 0 2px 12px rgba(139, 92, 246, 0.35);
+  }
+
+  /* ===== List header ===== */
+  .list-header {
+    padding: 14px 20px 10px; display: flex; justify-content: space-between;
+    align-items: center; font-size: 11.5px; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--text-dim); font-weight: 600;
+  }
+
+  /* ===== Track list ===== */
+  #trackList { padding: 0 12px; }
+  .track {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; margin-bottom: 6px;
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid transparent; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .track:hover { background: var(--surface-2); }
+  .track.playing {
+    background: linear-gradient(90deg, var(--primary-soft), var(--surface));
+    border-color: rgba(139, 92, 246, 0.4);
+  }
+  .track .num {
+    width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+    color: var(--text-dim); font-size: 13px; font-weight: 600; flex-shrink: 0;
+  }
+  .pulse-dot {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--primary); box-shadow: 0 0 10px var(--primary);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+  }
+  .track .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .track .name {
+    font-size: 14.5px; font-weight: 500; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .track .name .icon { width: 16px; height: 16px; color: var(--primary-light); }
+  .track .meta { font-size: 12px; color: var(--text-dim); }
+  .track .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: var(--radius-sm);
+    background: var(--surface-2); border: none;
+    color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .icon-btn .icon { width: 17px; height: 17px; }
+  .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+  .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+  .icon-btn:active { transform: scale(0.92); }
+
+  .empty {
+    padding: 60px 20px; text-align: center;
+    color: var(--text-dim); font-size: 14px;
+  }
+  .empty svg {
+    width: 56px; height: 56px; margin: 0 auto 16px; display: block;
+    color: var(--text-dim); opacity: 0.4; stroke-width: 1.5;
+  }
+  .empty .hint { font-size: 12px; margin-top: 6px; opacity: 0.7; }
+
+  /* ===== Player ===== */
+  .player {
+    position: fixed; left: 8px; right: 8px; bottom: 8px;
+    background: linear-gradient(180deg, rgba(30,30,40,0.98), rgba(20,20,28,0.98));
+    backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 14px 18px 18px; z-index: 20;
+    box-shadow: 0 -8px 40px rgba(0,0,0,0.6), 0 0 80px rgba(139, 92, 246, 0.06);
+  }
+  .player .now {
+    font-size: 14px; font-weight: 500; color: var(--text);
+    margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .player .now .icon { color: var(--primary-light); width: 16px; height: 16px; }
+  .progress-row {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums;
+  }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 4px; background: var(--surface-3);
+    border-radius: var(--radius-full); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; background: var(--primary);
+    border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 8px rgba(139, 92, 246, 0.6);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 14px; height: 14px; background: var(--primary);
+    border-radius: 50%; cursor: pointer; border: none;
+    box-shadow: 0 0 8px rgba(139, 92, 246, 0.6);
+  }
+  .controls {
+    display: flex; justify-content: center; align-items: center;
+    gap: 12px; margin-top: 12px;
+  }
+  .controls button {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: transparent; border: none; color: var(--text-muted);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; position: relative;
+  }
+  .controls button:hover { background: var(--surface-2); color: var(--text); }
+  .controls button .icon { width: 22px; height: 22px; }
+  .controls button.play {
+    width: 56px; height: 56px;
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+    color: white; box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+  }
+  .controls button.play:hover {
+    box-shadow: 0 6px 28px rgba(139, 92, 246, 0.6); transform: scale(1.05);
+  }
+  .controls button.play .icon { width: 26px; height: 26px; }
+  .controls button.active { color: var(--primary-light); }
+  #repeatBtn.repeat-one::after {
+    content: '1'; position: absolute; top: 4px; right: 4px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--primary); color: white;
+    font-size: 9px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+  }
+
+  /* ===== Toast ===== */
+  .toast {
+    position: fixed; top: 16px; left: 50%;
+    transform: translateX(-50%) translateY(-100px);
+    background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+    color: white; padding: 12px 22px;
+    border-radius: var(--radius-full); font-size: 14px; font-weight: 500;
+    z-index: 100; opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+    box-shadow: 0 8px 30px rgba(139, 92, 246, 0.4);
+    max-width: 90%; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50; padding: 16px;
+  }
+  .modal-overlay.show { display: flex; animation: fadeIn 0.2s; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border-radius: var(--radius-lg); padding: 22px;
+    max-width: 480px; width: 100%; max-height: 85vh;
+    display: flex; flex-direction: column;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    animation: slideUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes slideUp {
+    from { transform: translateY(20px) scale(0.95); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  .modal h3 {
+    font-size: 18px; font-weight: 700; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .modal h3 .icon { color: var(--primary); }
+  .modal-subtitle {
+    font-size: 13.5px; color: var(--primary-light);
+    margin-bottom: 12px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; font-weight: 500;
+  }
+  .modal-note {
+    font-size: 12px; color: var(--text-muted);
+    background: var(--primary-soft); padding: 10px 14px;
+    border-radius: var(--radius-sm); margin-bottom: 14px;
+    line-height: 1.5; border-left: 3px solid var(--primary);
+  }
+  .modal-scroll {
+    overflow-y: auto; flex: 1; margin: 0 -4px 14px;
+    padding: 0 4px; min-height: 40px;
+  }
+  .modal-scroll::-webkit-scrollbar { width: 6px; }
+  .modal-scroll::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+  .move-section {
+    font-size: 11px; color: var(--text-dim);
+    margin: 14px 0 8px 4px; text-transform: uppercase;
+    letter-spacing: 0.7px; font-weight: 600;
+  }
+  .move-section:first-child { margin-top: 0; }
+  .move-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px; border-radius: var(--radius-sm);
+    background: var(--surface-2); margin-bottom: 6px;
+    border: 1px solid transparent; transition: all 0.15s;
+  }
+  .move-row:hover { background: var(--surface-3); }
+  .move-name {
+    flex: 1; font-size: 14px; font-weight: 500;
+    min-width: 0; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; display: flex; align-items: center; gap: 6px;
+  }
+  .move-name .icon { width: 16px; height: 16px; color: var(--primary); }
+  .move-name.in { color: var(--primary-light); }
+  .move-name.in .icon { color: var(--success); }
+  .move-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .modal-actions {
+    display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px;
+  }
+  audio { display: none; }
+</style>
+</head>
+<body>
+
+<!-- SVG Sprite -->
+<svg style="display:none" id="svg-sprite" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-music" viewBox="0 0 24 24">
+    <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+  </symbol>
+  <symbol id="i-video" viewBox="0 0 24 24">
+    <rect x="2" y="5" width="20" height="14" rx="2"/>
+    <polygon points="10 9 15 12 10 15" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+    <polyline points="17 8 12 3 7 8"/>
+    <line x1="12" y1="3" x2="12" y2="15"/>
+  </symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24">
+    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+  </symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24">
+    <line x1="5" y1="12" x2="19" y2="12"/>
+  </symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24">
+    <rect x="3" y="3" width="18" height="18" rx="3"/>
+    <line x1="15" y1="3" x2="15" y2="21"/>
+  </symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+  </symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24">
+    <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>
+  </symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24">
+    <polyline points="3 6 5 6 21 6"/>
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    <line x1="10" y1="11" x2="10" y2="17"/>
+    <line x1="14" y1="11" x2="14" y2="17"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24">
+    <polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="currentColor" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24">
+    <rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/>
+    <rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24">
+    <polygon points="19 20 9 12 19 4 19 20" fill="currentColor" stroke="none"/>
+    <line x1="5" y1="19" x2="5" y2="5" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="i-next" viewBox="0 0 24 24">
+    <polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/>
+    <line x1="19" y1="5" x2="19" y2="19" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24">
+    <polyline points="16 3 21 3 21 8"/>
+    <line x1="4" y1="20" x2="21" y2="3"/>
+    <polyline points="21 16 21 21 16 21"/>
+    <line x1="15" y1="15" x2="21" y2="21"/>
+    <line x1="4" y1="4" x2="9" y2="9"/>
+  </symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24">
+    <polyline points="17 1 21 5 17 9"/>
+    <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+    <polyline points="7 23 3 19 7 15"/>
+    <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24">
+    <polyline points="20 6 9 17 4 12"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 24 24">
+    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+  </symbol>
+  <symbol id="i-move" viewBox="0 0 24 24">
+    <polyline points="15 3 21 3 21 9"/>
+    <line x1="21" y1="3" x2="14" y2="10"/>
+    <line x1="3" y1="21" x2="10" y2="14"/>
+    <polyline points="9 21 3 21 3 15"/>
+  </symbol>
+</svg>
+
+<header>
+  <h1>
+    <svg class="icon" viewBox="0 0 24 24"><use href="#i-music"/></svg>
+    Мой Плеер
+  </h1>
+  <div class="upload-row">
+    <button class="btn primary" onclick="document.getElementById('fileInput').click()">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-upload"/></svg>
+      Загрузить
+    </button>
+    <button class="btn" onclick="createPlaylist()">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-plus"/></svg>
+      Плейлист
+    </button>
+    <button class="btn" id="pipBtn" onclick="togglePipControls()">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-panel"/></svg>
+      <span>Панель</span>
+    </button>
+    <input type="file" id="fileInput" accept="audio/*,video/*" multiple onchange="handleFiles(event)">
+  </div>
+</header>
+
+<div class="playlists" id="playlistsBar"></div>
+
+<div class="list-header">
+  <span id="listTitle">Все треки</span>
+  <span id="listCount"></span>
+</div>
+
+<div id="trackList"></div>
+
+<div class="player">
+  <div class="now" id="nowPlaying">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#i-music" id="nowIcon"/></svg>
+    <span id="nowPlayingText">Ничего не играет</span>
+  </div>
+  <div class="progress-row">
+    <span id="curTime">0:00</span>
+    <input type="range" id="seekBar" value="0" min="0" max="100" step="0.1">
+    <span id="durTime">0:00</span>
+  </div>
+  <div class="controls">
+    <button id="shuffleBtn" onclick="toggleShuffle()" title="Вперемешку">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg>
+    </button>
+    <button onclick="playPrev()" title="Прошлая песня">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-prev"/></svg>
+    </button>
+    <button class="play" id="playBtn" onclick="togglePlay()" title="Играть / Пауза">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-play" id="playBtnUse"/></svg>
+    </button>
+    <button onclick="playNext()" title="Следующая песня">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-next"/></svg>
+    </button>
+    <button id="repeatBtn" onclick="toggleRepeat()" title="Повтор">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-repeat"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="moveModal">
+  <div class="modal">
+    <h3>
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-folder"/></svg>
+      Плейлисты
+    </h3>
+    <div class="modal-subtitle" id="moveTrackName"></div>
+    <div class="modal-note">
+      Трек всегда остаётся во «Все треки» — это мастер-список.
+      «Переместить» = убрать из текущего плейлиста + добавить в выбранный.
+    </div>
+    <div class="modal-scroll" id="moveList"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeMoveModal()">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#i-x"/></svg>
+        Закрыть
+      </button>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ========== IndexedDB ========== */
+const DB_NAME = 'MusicPlayerDB', DB_VERSION = 1;
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('tracks')) {
+        const s = d.createObjectStore('tracks', { keyPath: 'id' });
+        s.createIndex('by-name', 'name');
+      }
+      if (!d.objectStoreNames.contains('playlists')) d.createObjectStore('playlists', { keyPath: 'id' });
+    };
+    req.onsuccess = e => { db = e.target.result; res(db); };
+    req.onerror = e => rej(e);
+  });
+}
+function dbPut(store, obj) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(obj);
+    tx.oncomplete = () => res();
+    tx.onerror = e => rej(e);
+  });
+}
+function dbGetAll(store) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = e => rej(e);
+  });
+}
+function dbDelete(store, id) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(id);
+    tx.oncomplete = () => res();
+    tx.onerror = e => rej(e);
+  });
+}
+function dbGet(store, id) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(id);
+    req.onsuccess = () => res(req.result);
+    req.onerror = e => rej(e);
+  });
+}
+
+/* ========== Состояние ========== */
+let tracks = [], playlists = [];
+let currentPlaylistId = 'all';
+let currentTrackId = null;
+let isPlaying = false, isShuffle = false, repeatMode = 'off';
+let shuffleQueue = [], shufflePos = 0;
+let objectUrls = new Map();
+const audio = document.getElementById('audio');
+
+/* ========== Иконки (хелпер) ========== */
+const ico = name => `<svg class="icon" viewBox="0 0 24 24"><use href="#i-${name}"/></svg>`;
+
+/* ========== Инициализация ========== */
+async function init() {
+  await openDB();
+  tracks = await dbGetAll('tracks');
+  tracks.sort((a, b) => a.addedAt - b.addedAt);
+  playlists = (await dbGetAll('playlists')).filter(p => p.id !== '__state');
+  const saved = await dbGet('playlists', '__state');
+  if (saved && saved.currentPlaylistId) {
+    if (saved.currentPlaylistId === 'all' || playlists.find(p => p.id === saved.currentPlaylistId)) {
+      currentPlaylistId = saved.currentPlaylistId;
+    }
+  }
+  renderPlaylists();
+  renderTracks();
+  await restoreLastTrack();
+}
+function saveState(extra = {}) {
+  dbPut('playlists', { id: '__state', currentPlaylistId, ...extra }).catch(()=>{});
+}
+
+/* ========== Загрузка файлов ========== */
+async function handleFiles(e) {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  showToast(`Загрузка ${files.length} файл(ов)…`);
+  for (const file of files) {
+    const id = 'tr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    const isVideo = file.type.startsWith('video');
+    const track = {
+      id, name: file.name.replace(/\.[^.]+$/, ''),
+      type: isVideo ? 'video' : 'audio',
+      blob: file, mime: file.type, size: file.size,
+      addedAt: Date.now(), duration: 0,
+    };
+    try { track.duration = await getDuration(file); } catch {}
+    tracks.push(track);
+    await dbPut('tracks', track);
+  }
+  e.target.value = '';
+  renderTracks();
+  showToast('Загружено');
+}
+function getDuration(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const el = document.createElement(file.type.startsWith('video') ? 'video' : 'audio');
+    el.preload = 'metadata'; el.src = url;
+    const cleanup = () => URL.revokeObjectURL(url);
+    el.onloadedmetadata = () => { const d = el.duration; cleanup(); resolve(d); };
+    el.onerror = () => { cleanup(); reject(); };
+    setTimeout(() => { cleanup(); reject(); }, 8000);
+  });
+}
+
+/* ========== Плейлисты ========== */
+async function createPlaylist() {
+  const name = prompt('Название плейлиста:');
+  if (!name || !name.trim()) return;
+  const pl = { id: 'pl_' + Date.now(), name: name.trim(), trackIds: [], createdAt: Date.now() };
+  playlists.push(pl);
+  await dbPut('playlists', pl);
+  currentPlaylistId = pl.id; saveState();
+  renderPlaylists(); renderTracks();
+}
+async function renamePlaylist(id) {
+  const pl = playlists.find(p => p.id === id);
+  if (!pl) return;
+  const name = prompt('Новое название:', pl.name);
+  if (!name || !name.trim()) return;
+  pl.name = name.trim();
+  await dbPut('playlists', pl);
+  renderPlaylists();
+}
+async function deletePlaylist(id) {
+  if (!confirm('Удалить плейлист? Треки останутся во «Все треки».')) return;
+  await dbDelete('playlists', id);
+  playlists = playlists.filter(p => p.id !== id);
+  if (currentPlaylistId === id) { currentPlaylistId = 'all'; saveState(); }
+  renderPlaylists(); renderTracks();
+}
+
+/* ========== Модалка перемещения ========== */
+let movingTrackId = null;
+function openMoveModal(trackId) {
+  const t = getTrackById(trackId);
+  if (!t) return;
+  movingTrackId = trackId;
+  document.getElementById('moveTrackName').textContent = t.name;
+  const list = document.getElementById('moveList');
+  list.innerHTML = '';
+  if (!playlists.length) {
+    list.innerHTML = `<div class="empty">${ico('folder')}<div>Плейлистов пока нет</div><div class="hint">Создайте первый кнопкой «Плейлист» в шапке</div></div>`;
+    document.getElementById('moveModal').classList.add('show');
+    return;
+  }
+  const currentPl = currentPlaylistId === 'all' ? null : playlists.find(p => p.id === currentPlaylistId);
+  const inPl = playlists.filter(p => p.trackIds.includes(trackId));
+  const notInPl = playlists.filter(p => !p.trackIds.includes(trackId));
+
+  if (notInPl.length) {
+    const h = document.createElement('div');
+    h.className = 'move-section';
+    h.textContent = 'Добавить в:';
+    list.appendChild(h);
+    notInPl.forEach(pl => {
+      const isCurrent = currentPl && pl.id === currentPl.id;
+      const row = document.createElement('div');
+      row.className = 'move-row';
+      row.innerHTML = `
+        <span class="move-name">${ico('folder')} ${escapeHtml(pl.name)}</span>
+        <div class="move-btns">
+          <button class="btn small" data-pl="${pl.id}" data-act="add">${ico('plus')} Добавить</button>
+          ${currentPl && !isCurrent ? `<button class="btn small primary" data-pl="${pl.id}" data-act="move">${ico('move')} Переместить</button>` : ''}
+        </div>`;
+      list.appendChild(row);
+    });
+  }
+  if (inPl.length) {
+    const h = document.createElement('div');
+    h.className = 'move-section';
+    h.textContent = 'Уже в плейлистах:';
+    list.appendChild(h);
+    inPl.forEach(pl => {
+      const isCurrent = currentPl && pl.id === currentPl.id;
+      const row = document.createElement('div');
+      row.className = 'move-row';
+      row.innerHTML = `
+        <span class="move-name in">${ico('check')} ${escapeHtml(pl.name)}${isCurrent ? ' · текущий' : ''}</span>
+        <div class="move-btns">
+          <button class="btn small danger" data-pl="${pl.id}" data-act="remove">${ico('minus')} Убрать</button>
+        </div>`;
+      list.appendChild(row);
+    });
+  }
+  list.querySelectorAll('button[data-act]').forEach(btn => {
+    btn.onclick = async () => {
+      await handleMoveAction(trackId, btn.dataset.pl, btn.dataset.act);
+      closeMoveModal();
+    };
+  });
+  document.getElementById('moveModal').classList.add('show');
+}
+function closeMoveModal() {
+  document.getElementById('moveModal').classList.remove('show');
+  movingTrackId = null;
+}
+async function handleMoveAction(trackId, targetPlId, act) {
+  const target = playlists.find(p => p.id === targetPlId);
+  if (!target) return;
+  if (act === 'add') {
+    if (!target.trackIds.includes(trackId)) {
+      target.trackIds.push(trackId);
+      await dbPut('playlists', target);
+      showToast(`Добавлено в «${target.name}»`);
+    }
+  } else if (act === 'move') {
+    if (currentPlaylistId !== 'all') {
+      const cur = playlists.find(p => p.id === currentPlaylistId);
+      if (cur && cur.trackIds.includes(trackId)) {
+        cur.trackIds = cur.trackIds.filter(id => id !== trackId);
+        await dbPut('playlists', cur);
+      }
+    }
+    if (!target.trackIds.includes(trackId)) {
+      target.trackIds.push(trackId);
+      await dbPut('playlists', target);
+    }
+    showToast(`Перемещено в «${target.name}»`);
+  } else if (act === 'remove') {
+    target.trackIds = target.trackIds.filter(id => id !== trackId);
+    await dbPut('playlists', target);
+    showToast(`Убрано из «${target.name}»`);
+  }
+  renderTracks();
+}
+
+/* ========== Рендер ========== */
+function renderPlaylists() {
+  const bar = document.getElementById('playlistsBar');
+  bar.innerHTML = '';
+  const all = document.createElement('div');
+  all.className = 'pl-tab' + (currentPlaylistId === 'all' ? ' active' : '');
+  all.innerHTML = `${ico('music')} Все треки`;
+  all.title = 'Мастер-список: здесь всегда все треки';
+  all.onclick = () => { currentPlaylistId = 'all'; saveState(); renderPlaylists(); renderTracks(); };
+  bar.appendChild(all);
+  playlists.forEach(pl => {
+    const tab = document.createElement('div');
+    tab.className = 'pl-tab' + (currentPlaylistId === pl.id ? ' active' : '');
+    tab.innerHTML = `${ico('folder')} ${escapeHtml(pl.name)}`;
+    tab.onclick = () => { currentPlaylistId = pl.id; saveState(); renderPlaylists(); renderTracks(); };
+    tab.oncontextmenu = e => { e.preventDefault(); renamePlaylist(pl.id); };
+    let t;
+    tab.ontouchstart = () => { t = setTimeout(() => renamePlaylist(pl.id), 600); };
+    tab.ontouchend = () => clearTimeout(t);
+    bar.appendChild(tab);
+  });
+}
+function getVisibleTracks() {
+  if (currentPlaylistId === 'all') return tracks.slice();
+  const pl = playlists.find(p => p.id === currentPlaylistId);
+  if (!pl) return [];
+  return pl.trackIds.map(id => tracks.find(t => t.id === id)).filter(Boolean);
+}
+function getTrackById(id) { return tracks.find(t => t.id === id); }
+function fmtTime(s) {
+  if (!s || isNaN(s)) return '0:00';
+  return Math.floor(s / 60) + ':' + Math.floor(s % 60).toString().padStart(2, '0');
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderTracks() {
+  const list = document.getElementById('trackList');
+  const visible = getVisibleTracks();
+  document.getElementById('listTitle').textContent =
+    currentPlaylistId === 'all' ? 'Все треки · мастер-список' :
+    (playlists.find(p => p.id === currentPlaylistId)?.name || '');
+  document.getElementById('listCount').textContent = `${visible.length} трек(ов)`;
+  if (!visible.length) {
+    list.innerHTML = `<div class="empty">${ico('music')}<div>Список пуст</div><div class="hint">Загрузите файлы или создайте плейлист</div></div>`;
+    return;
+  }
+  list.innerHTML = '';
+  visible.forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = 'track' + (t.id === currentTrackId ? ' playing' : '');
+    const isCurrentPlaying = t.id === currentTrackId && isPlaying;
+    const typeIcon = t.type === 'video' ? 'video' : 'music';
+    row.innerHTML = `
+      <div class="num">${isCurrentPlaying ? '<span class="pulse-dot"></span>' : i + 1}</div>
+      <div class="info">
+        <div class="name">${ico(typeIcon)}<span>${escapeHtml(t.name)}</span></div>
+        <div class="meta">${fmtTime(t.duration)}${t.size ? ' · ' + (t.size/1024/1024).toFixed(1) + ' MB' : ''}</div>
+      </div>
+      <div class="actions">
+        <button class="icon-btn" title="В плейлист / переместить" onclick="event.stopPropagation(); openMoveModal('${t.id}')">${ico('folder')}</button>
+        <button class="icon-btn" title="Переименовать" onclick="event.stopPropagation(); renameTrack('${t.id}')">${ico('edit')}</button>
+        <button class="icon-btn danger" title="Удалить" onclick="event.stopPropagation(); deleteTrack('${t.id}')">${ico('trash')}</button>
+      </div>`;
+    row.onclick = () => playTrack(t.id, visible.map(x => x.id));
+    list.appendChild(row);
+  });
+}
+
+async function renameTrack(id) {
+  const t = getTrackById(id);
+  if (!t) return;
+  const name = prompt('Новое название:', t.name);
+  if (!name || !name.trim()) return;
+  t.name = name.trim();
+  await dbPut('tracks', t);
+  renderTracks();
+  if (currentTrackId === id) updateNowPlaying();
+}
+async function deleteTrack(id) {
+  if (!confirm('Удалить трек полностью из всех плейлистов?')) return;
+  await dbDelete('tracks', id);
+  tracks = tracks.filter(t => t.id !== id);
+  for (const pl of playlists) {
+    if (pl.trackIds.includes(id)) {
+      pl.trackIds = pl.trackIds.filter(x => x !== id);
+      await dbPut('playlists', pl);
+    }
+  }
+  if (currentTrackId === id) {
+    audio.pause(); currentTrackId = null; isPlaying = false;
+    updateNowPlaying();
+  }
+  if (objectUrls.has(id)) { URL.revokeObjectURL(objectUrls.get(id)); objectUrls.delete(id); }
+  renderTracks();
+}
+
+/* ========== Воспроизведение ========== */
+function getObjectUrl(id) {
+  if (objectUrls.has(id)) return objectUrls.get(id);
+  const t = getTrackById(id);
+  if (!t) return null;
+  const url = URL.createObjectURL(t.blob);
+  objectUrls.set(id, url);
+  return url;
+}
+async function restoreLastTrack() {
+  const saved = await dbGet('playlists', '__state');
+  if (saved && saved.currentTrackId && getTrackById(saved.currentTrackId)) {
+    currentTrackId = saved.currentTrackId;
+    audio.src = getObjectUrl(currentTrackId);
+    updateNowPlaying();
+    renderTracks();
+    setupMediaSession();
+    updatePipControls();
+  }
+}
+function playTrack(id, orderIds = null, fromQueue = false) {
+  const visible = orderIds || getVisibleTracks().map(t => t.id);
+  if (!visible.includes(id)) return;
+  currentTrackId = id;
+  if (!fromQueue) {
+    if (isShuffle) {
+      const others = visible.filter(x => x !== id);
+      shuffleArray(others);
+      shuffleQueue = [id, ...others];
+      shufflePos = 0;
+    } else {
+      shuffleQueue = visible.slice();
+      shufflePos = shuffleQueue.indexOf(id);
+    }
+  } else if (!isShuffle) {
+    shuffleQueue = visible.slice();
+    shufflePos = shuffleQueue.indexOf(id);
+  }
+  audio.src = getObjectUrl(id);
+  audio.play().then(() => {
+    isPlaying = true;
+    updateNowPlaying(); renderTracks();
+    setupMediaSession(); updatePipControls();
+  }).catch(err => { showToast('Ошибка воспроизведения'); console.error(err); });
+}
+function shuffleArray(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+}
+function togglePlay() {
+  if (!currentTrackId) {
+    const vis = getVisibleTracks();
+    if (vis.length) playTrack(vis[0].id);
+    return;
+  }
+  if (audio.paused) { audio.play(); isPlaying = true; }
+  else { audio.pause(); isPlaying = false; }
+  updateNowPlaying(); renderTracks(); updatePipControls();
+}
+function playNext(auto = false) {
+  if (!shuffleQueue.length) {
+    const vis = getVisibleTracks().map(t => t.id);
+    if (!vis.length) return;
+    shuffleQueue = vis.slice(); shufflePos = 0;
+  }
+  if (repeatMode === 'one' && auto) { audio.currentTime = 0; audio.play(); return; }
+  let nextPos = shufflePos + 1;
+  if (nextPos >= shuffleQueue.length) {
+    if (repeatMode === 'all') {
+      if (isShuffle) shuffleArray(shuffleQueue);
+      nextPos = 0;
+    } else {
+      if (auto) { isPlaying = false; updateNowPlaying(); renderTracks(); updatePipControls(); return; }
+      nextPos = 0;
+    }
+  }
+  shufflePos = nextPos;
+  playTrack(shuffleQueue[shufflePos], shuffleQueue, true);
+}
+function playPrev() {
+  if (!shuffleQueue.length) return;
+  let prevPos = shufflePos - 1;
+  if (prevPos < 0) prevPos = shuffleQueue.length - 1;
+  shufflePos = prevPos;
+  playTrack(shuffleQueue[shufflePos], shuffleQueue, true);
+}
+function toggleShuffle() {
+  isShuffle = !isShuffle;
+  document.getElementById('shuffleBtn').classList.toggle('active', isShuffle);
+  if (currentTrackId) {
+    const visible = getVisibleTracks().map(t => t.id);
+    if (isShuffle) {
+      const others = visible.filter(x => x !== currentTrackId);
+      shuffleArray(others);
+      shuffleQueue = [currentTrackId, ...others];
+      shufflePos = 0;
+    } else {
+      shuffleQueue = visible.slice();
+      shufflePos = shuffleQueue.indexOf(currentTrackId);
+    }
+  }
+  showToast(isShuffle ? 'Вперемешку' : 'По порядку');
+}
+function toggleRepeat() {
+  const modes = ['off', 'all', 'one'];
+  repeatMode = modes[(modes.indexOf(repeatMode) + 1) % 3];
+  const btn = document.getElementById('repeatBtn');
+  btn.classList.toggle('active', repeatMode !== 'off');
+  btn.classList.toggle('repeat-one', repeatMode === 'one');
+  showToast(repeatMode === 'off' ? 'Повтор выключен' : repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор трека');
+}
+function updateNowPlaying() {
+  const t = currentTrackId ? getTrackById(currentTrackId) : null;
+  const textEl = document.getElementById('nowPlayingText');
+  if (textEl) textEl.textContent = t ? t.name : 'Ничего не играет';
+  const nowUse = document.getElementById('nowIcon');
+  if (nowUse) nowUse.setAttribute('href', `#i-${t ? (t.type === 'video' ? 'video' : 'music') : 'music'}`);
+  const playUse = document.getElementById('playBtnUse');
+  if (playUse) playUse.setAttribute('href', `#i-${isPlaying ? 'pause' : 'play'}`);
+  updatePipControls();
+}
+
+/* ========== Прогресс ========== */
+audio.addEventListener('timeupdate', () => {
+  const cur = audio.currentTime, dur = audio.duration || 0;
+  document.getElementById('curTime').textContent = fmtTime(cur);
+  document.getElementById('durTime').textContent = fmtTime(dur);
+  const seek = document.getElementById('seekBar');
+  if (dur > 0 && !seek.dataset.dragging) seek.value = (cur / dur) * 100;
+});
+document.getElementById('seekBar').addEventListener('input', e => {
+  e.target.dataset.dragging = '1';
+  const dur = audio.duration || 0;
+  audio.currentTime = (e.target.value / 100) * dur;
+  e.target.dataset.dragging = '';
+});
+audio.addEventListener('ended', () => playNext(true));
+audio.addEventListener('play', () => { isPlaying = true; updateNowPlaying(); renderTracks(); });
+audio.addEventListener('pause', () => { isPlaying = false; updateNowPlaying(); renderTracks(); });
+audio.addEventListener('loadedmetadata', () => {
+  document.getElementById('durTime').textContent = fmtTime(audio.duration);
+});
+
+/* ========== Media Session ========== */
+function setupMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const t = currentTrackId ? getTrackById(currentTrackId) : null;
+  if (!t) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: t.name,
+    artist: currentPlaylistId === 'all' ? 'Все треки' : (playlists.find(p => p.id === currentPlaylistId)?.name || 'Плеер'),
+    album: 'Мой Плеер',
+  });
+  navigator.mediaSession.setActionHandler('play', () => togglePlay());
+  navigator.mediaSession.setActionHandler('pause', () => togglePlay());
+  navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+  navigator.mediaSession.setActionHandler('nexttrack', () => playNext());
+  navigator.mediaSession.setActionHandler('seekbackward', d => {
+    audio.currentTime = Math.max(0, audio.currentTime - (d.seekOffset || 15));
+  });
+  navigator.mediaSession.setActionHandler('seekforward', d => {
+    const off = d.seekOffset || 15;
+    audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + off);
+  });
+  navigator.mediaSession.setActionHandler('seekto', d => {
+    if (d.seekTime != null) audio.currentTime = d.seekTime;
+  });
+}
+
+/* ========== Плавающая панель (Document PiP) ========== */
+let pipWindow = null;
+async function togglePipControls() {
+  if (pipWindow) { pipWindow.close(); return; }
+  if (!('documentPictureInPicture' in window)) {
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    showToast(isMobile
+      ? 'На телефоне используйте шторку уведомлений'
+      : 'Нужен Chrome или Edge 116+ для плавающей панели');
+    return;
+  }
+  try {
+    pipWindow = await documentPictureInPicture.requestWindow({ width: 400, height: 150 });
+    pipWindow.document.title = 'Управление';
+    const doc = pipWindow.document;
+    doc.head.innerHTML = '';
+
+    // Копируем SVG-спрайт
+    const sprite = document.getElementById('svg-sprite');
+    if (sprite) {
+      const clone = sprite.cloneNode(true);
+      doc.body.appendChild(clone);
+    }
+
+    const style = doc.createElement('style');
+    style.textContent = `
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(139, 92, 246, 0.18), transparent 70%), #0a0a0d;
+        color: #f5f5f7;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        user-select: none;
+      }
+      .pip-title {
+        padding: 8px 12px; font-size: 12.5px; font-weight: 500;
+        color: #c4b5fd; text-align: center;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        border-bottom: 1px solid rgba(139, 92, 246, 0.15);
+        background: rgba(139, 92, 246, 0.06);
+      }
+      .pip-controls {
+        display: flex; justify-content: space-around; align-items: center;
+        flex: 1; padding: 0 8px;
+      }
+      .pip-controls button {
+        background: transparent; border: none; color: #9898a6;
+        cursor: pointer; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 12px; transition: all 0.15s;
+        width: 46px; height: 46px;
+      }
+      .pip-controls button:hover { background: #1e1e28; color: #f5f5f7; }
+      .pip-controls button:active { transform: scale(0.92); }
+      .pip-controls .icon {
+        width: 22px; height: 22px;
+        stroke: currentColor; fill: none;
+        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+      }
+      .pip-controls button.seek {
+        font-size: 13px; font-weight: 700; letter-spacing: -0.3px;
+        background: #1e1e28; color: #a78bfa;
+        width: 52px; height: 38px; border-radius: 10px;
+      }
+      .pip-controls button.seek:hover { background: #2a2a38; color: #c4b5fd; }
+      .pip-controls button.main {
+        width: 56px; height: 56px; border-radius: 50%;
+        background: linear-gradient(135deg, #a78bfa, #7c3aed);
+        color: white;
+        box-shadow: 0 4px 16px rgba(139, 92, 246, 0.5);
+      }
+      .pip-controls button.main:hover { box-shadow: 0 6px 22px rgba(139, 92, 246, 0.7); }
+      .pip-controls button.main .icon { width: 24px; height: 24px; }
+    `;
+    doc.head.appendChild(style);
+
+    doc.body.insertAdjacentHTML('beforeend', `
+      <div class="pip-title" id="pipTitle">Ничего не играет</div>
+      <div class="pip-controls">
+        <button class="seek" id="pipBack" title="Назад 15 сек">−15</button>
+        <button id="pipPrev" title="Прошлая песня">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#i-prev"/></svg>
+        </button>
+        <button class="main" id="pipPlay" title="Пауза / Играть">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#i-play" id="pipPlayUse"/></svg>
+        </button>
+        <button id="pipNext" title="Следующая песня">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#i-next"/></svg>
+        </button>
+        <button class="seek" id="pipFwd" title="Вперёд 15 сек">+15</button>
+      </div>
+    `);
+
+    doc.getElementById('pipBack').onclick = () => {
+      audio.currentTime = Math.max(0, audio.currentTime - 15);
+    };
+    doc.getElementById('pipFwd').onclick = () => {
+      if (isFinite(audio.duration)) {
+        audio.currentTime = Math.min(audio.duration, audio.currentTime + 15);
+      }
+    };
+    doc.getElementById('pipPrev').onclick = () => playPrev();
+    doc.getElementById('pipNext').onclick = () => playNext();
+    doc.getElementById('pipPlay').onclick = () => togglePlay();
+
+    pipWindow.addEventListener('pagehide', () => {
+      pipWindow = null;
+      updatePipButton();
+    });
+
+    updatePipButton();
+    updatePipControls();
+  } catch (e) {
+    showToast('Не удалось открыть панель');
+    console.error(e);
+  }
+}
+function updatePipControls() {
+  if (!pipWindow) return;
+  try {
+    const doc = pipWindow.document;
+    const titleEl = doc.getElementById('pipTitle');
+    const playUse = doc.getElementById('pipPlayUse');
+    const t = currentTrackId ? getTrackById(currentTrackId) : null;
+    if (titleEl) titleEl.textContent = t ? t.name : 'Ничего не играет';
+    if (playUse) playUse.setAttribute('href', `#i-${isPlaying ? 'pause' : 'play'}`);
+  } catch (e) { /* PiP закрыт */ }
+}
+function updatePipButton() {
+  const btn = document.getElementById('pipBtn');
+  if (!btn) return;
+  btn.classList.toggle('active', !!pipWindow);
+  const span = btn.querySelector('span');
+  if (span) span.textContent = pipWindow ? 'Панель вкл.' : 'Панель';
+}
+
+/* ========== Тост ========== */
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ========== Клавиши / закрытие ========== */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeMoveModal();
+  if (e.key === ' ' && !e.target.matches('input,textarea')) { e.preventDefault(); togglePlay(); }
+});
+document.getElementById('moveModal').addEventListener('click', e => {
+  if (e.target.id === 'moveModal') closeMoveModal();
+});
+
+init();
+</script>
+</body>
+</html>
