@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Музыкальный плеер</title>
 
-<!-- PWA-манифест: иконка, имя, цвет -->
 <link rel="manifest" href="data:application/manifest+json,{
   &quot;name&quot;:&quot;Музыкальный плеер&quot;,
   &quot;short_name&quot;:&quot;Плеер&quot;,
@@ -114,6 +113,54 @@
     color: white; box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4);
   }
   input[type=file] { display: none; }
+
+  /* ===== Поиск ===== */
+  .search-bar {
+    display: none;
+    margin-top: 10px;
+    position: relative;
+  }
+  .search-bar.show { display: block; animation: searchIn 0.2s ease; }
+  @keyframes searchIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .search-bar input {
+    width: 100%;
+    padding: 11px 40px 11px 40px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.15s;
+  }
+  .search-bar input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  .search-bar input::placeholder { color: var(--text-dim); }
+  .search-bar .search-icon {
+    position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim); pointer-events: none;
+    display: flex;
+  }
+  .search-bar .search-icon .icon { width: 18px; height: 18px; }
+  .search-bar .search-clear {
+    position: absolute; right: 8px; top: 50%;
+    transform: translateY(-50%);
+    width: 28px; height: 28px; border-radius: 50%;
+    background: transparent; border: none;
+    color: var(--text-muted); cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .search-bar .search-clear.show { display: flex; }
+  .search-bar .search-clear:hover { background: var(--surface-3); color: var(--text); }
+  .search-bar .search-clear .icon { width: 16px; height: 16px; }
 
   /* ===== Playlists bar ===== */
   .playlists {
@@ -480,6 +527,10 @@
     <circle cx="8.5" cy="8.5" r="1.5"/>
     <polyline points="21 15 16 10 5 21"/>
   </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24">
+    <circle cx="11" cy="11" r="7"/>
+    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  </symbol>
 </svg>
 
 <header>
@@ -500,7 +551,19 @@
       <svg class="icon" viewBox="0 0 24 24"><use href="#i-panel"/></svg>
       <span>Панель</span>
     </button>
+    <button class="btn" id="searchBtn" onclick="toggleSearch()" title="Поиск песен">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg>
+    </button>
     <input type="file" id="fileInput" accept="audio/*,video/*" multiple onchange="handleFiles(event)">
+  </div>
+  <div class="search-bar" id="searchBar">
+    <span class="search-icon">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg>
+    </span>
+    <input type="text" id="searchInput" placeholder="Поиск по названию…" oninput="onSearchInput()" autocomplete="off">
+    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Очистить">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#i-x"/></svg>
+    </button>
   </div>
 </header>
 
@@ -645,6 +708,7 @@ let playlistCoverUrls = new Map();
 const audio = document.getElementById('audio');
 let metadataLibWarningShown = false;
 let isUploading = false;
+let searchQuery = '';
 
 /* ========== Иконки ========== */
 const ico = name => `<svg class="icon" viewBox="0 0 24 24"><use href="#i-${name}"/></svg>`;
@@ -679,6 +743,32 @@ async function init() {
 }
 function saveState(extra = {}) {
   dbPut('playlists', { id: '__state', currentPlaylistId, ...extra }).catch(()=>{});
+}
+
+/* ========== Поиск ========== */
+function toggleSearch() {
+  const bar = document.getElementById('searchBar');
+  const isOpen = bar.classList.toggle('show');
+  document.getElementById('searchBtn').classList.toggle('active', isOpen);
+  if (isOpen) {
+    setTimeout(() => document.getElementById('searchInput').focus(), 50);
+  } else {
+    clearSearch();
+  }
+}
+function onSearchInput() {
+  const input = document.getElementById('searchInput');
+  searchQuery = input.value.trim().toLowerCase();
+  document.getElementById('searchClear').classList.toggle('show', searchQuery.length > 0);
+  renderTracks();
+}
+function clearSearch() {
+  const input = document.getElementById('searchInput');
+  if (input) input.value = '';
+  searchQuery = '';
+  const clearBtn = document.getElementById('searchClear');
+  if (clearBtn) clearBtn.classList.remove('show');
+  renderTracks();
 }
 
 /* ========== Загрузка файлов ========== */
@@ -930,6 +1020,7 @@ async function createPlaylist() {
   playlists.push(pl);
   await dbPut('playlists', pl);
   currentPlaylistId = pl.id; saveState();
+  clearSearch();
   renderPlaylists(); renderTracks();
   setTimeout(() => {
     if (confirm('Добавить обложку плейлисту?')) pickPlaylistCover(pl.id);
@@ -950,7 +1041,7 @@ async function deletePlaylist(id) {
   await dbDelete('playlists', id);
   playlists = playlists.filter(p => p.id !== id);
   if (playlistCoverUrls.has(id)) { URL.revokeObjectURL(playlistCoverUrls.get(id)); playlistCoverUrls.delete(id); }
-  if (currentPlaylistId === id) { currentPlaylistId = 'all'; saveState(); }
+  if (currentPlaylistId === id) { currentPlaylistId = 'all'; saveState(); clearSearch(); }
   renderPlaylists(); renderTracks();
 }
 
@@ -1056,7 +1147,7 @@ function renderPlaylists() {
   all.className = 'pl-tab' + (currentPlaylistId === 'all' ? ' active' : '');
   all.innerHTML = `<div class="pl-cover-placeholder">${ico('music')}</div><span>Все треки</span>`;
   all.title = 'Мастер-список: здесь всегда все треки';
-  all.onclick = () => { currentPlaylistId = 'all'; saveState(); renderPlaylists(); renderTracks(); };
+  all.onclick = () => { currentPlaylistId = 'all'; saveState(); clearSearch(); renderPlaylists(); renderTracks(); };
   bar.appendChild(all);
   playlists.forEach(pl => {
     const tab = document.createElement('div');
@@ -1066,7 +1157,7 @@ function renderPlaylists() {
       ? `<img class="pl-cover" src="${coverUrl}" alt="">`
       : `<div class="pl-cover-placeholder">${ico('folder')}</div>`;
     tab.innerHTML = `${coverHtml}<span>${escapeHtml(pl.name)}</span>`;
-    tab.onclick = () => { currentPlaylistId = pl.id; saveState(); renderPlaylists(); renderTracks(); };
+    tab.onclick = () => { currentPlaylistId = pl.id; saveState(); clearSearch(); renderPlaylists(); renderTracks(); };
     tab.oncontextmenu = e => openPlaylistMenu(pl.id, e);
     let timer;
     tab.ontouchstart = () => { timer = setTimeout(() => openPlaylistMenu(pl.id), 600); };
@@ -1076,10 +1167,22 @@ function renderPlaylists() {
   });
 }
 function getVisibleTracks() {
-  if (currentPlaylistId === 'all') return tracks.slice();
-  const pl = playlists.find(p => p.id === currentPlaylistId);
-  if (!pl) return [];
-  return pl.trackIds.map(id => tracks.find(t => t.id === id)).filter(Boolean);
+  let list;
+  if (currentPlaylistId === 'all') {
+    list = tracks.slice();
+  } else {
+    const pl = playlists.find(p => p.id === currentPlaylistId);
+    list = pl ? pl.trackIds.map(id => tracks.find(t => t.id === id)).filter(Boolean) : [];
+  }
+  if (searchQuery) {
+    // Разбиваем запрос на слова и ищем, что КАЖДОЕ слово есть в названии
+    const words = searchQuery.split(/\s+/).filter(Boolean);
+    list = list.filter(t => {
+      const name = t.name.toLowerCase();
+      return words.every(w => name.includes(w));
+    });
+  }
+  return list;
 }
 function getTrackById(id) { return tracks.find(t => t.id === id); }
 function fmtTime(s) {
@@ -1105,9 +1208,15 @@ function renderTracks() {
         : escapeHtml(pl.name);
     }
   }
-  document.getElementById('listCount').textContent = `${visible.length} трек(ов)`;
+  document.getElementById('listCount').textContent = searchQuery
+    ? `Найдено: ${visible.length}`
+    : `${visible.length} трек(ов)`;
   if (!visible.length) {
-    list.innerHTML = `<div class="empty"><div class="empty-icon">${ico('music')}</div><div>Список пуст</div><div class="hint">Загрузите файлы или создайте плейлист</div></div>`;
+    if (searchQuery) {
+      list.innerHTML = `<div class="empty"><div class="empty-icon">${ico('search')}</div><div>Ничего не найдено</div><div class="hint">Попробуйте другое название</div></div>`;
+    } else {
+      list.innerHTML = `<div class="empty"><div class="empty-icon">${ico('music')}</div><div>Список пуст</div><div class="hint">Загрузите файлы или создайте плейлист</div></div>`;
+    }
     return;
   }
   list.innerHTML = '';
@@ -1528,6 +1637,12 @@ function showToast(msg) {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeMoveModal(); closeCtx(); }
   if (e.key === ' ' && !e.target.matches('input,textarea')) { e.preventDefault(); togglePlay(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault();
+    const bar = document.getElementById('searchBar');
+    if (!bar.classList.contains('show')) toggleSearch();
+    else document.getElementById('searchInput').focus();
+  }
 });
 document.getElementById('moveModal').addEventListener('click', e => {
   if (e.target.id === 'moveModal') closeMoveModal();
