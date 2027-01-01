@@ -3,8 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Мой Плеер</title>
+<title>Музыкальный плеер</title>
+
+<!-- PWA-манифест: иконка, имя, цвет -->
+<link rel="manifest" href="data:application/manifest+json,{
+  &quot;name&quot;:&quot;Музыкальный плеер&quot;,
+  &quot;short_name&quot;:&quot;Плеер&quot;,
+  &quot;start_url&quot;:&quot;.&quot;,
+  &quot;display&quot;:&quot;standalone&quot;,
+  &quot;background_color&quot;:&quot;%230a0a0d&quot;,
+  &quot;theme_color&quot;:&quot;%238b5cf6&quot;,
+  &quot;icons&quot;:[{
+    &quot;src&quot;:&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a78bfa'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cg transform='translate(128 128) scale(10.67)' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/g%3E%3C/svg%3E&quot;,
+    &quot;sizes&quot;:&quot;512x512&quot;,
+    &quot;type&quot;:&quot;image/svg+xml&quot;,
+    &quot;purpose&quot;:&quot;any maskable&quot;
+  }]
+}">
+
+<meta name="theme-color" content="#8b5cf6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Плеер">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a78bfa'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cg transform='translate(128 128) scale(10.67)' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/g%3E%3C/svg%3E">
+
 <script src="https://cdn.jsdelivr.net/npm/music-metadata-browser@2.5.11/dist/music-metadata.min.js"></script>
+
 <style>
   :root {
     --bg: #0a0a0d;
@@ -461,7 +485,7 @@
 <header>
   <h1>
     <svg class="icon" viewBox="0 0 24 24"><use href="#i-music"/></svg>
-    Мой Плеер
+    Музыкальный плеер
   </h1>
   <div class="upload-row">
     <button class="btn primary" onclick="document.getElementById('fileInput').click()">
@@ -541,7 +565,6 @@
   </div>
 </div>
 
-<!-- Универсальное контекстное меню (для плейлистов и обложек трека) -->
 <div class="modal-overlay" id="ctxModal">
   <div class="modal" style="max-width:380px">
     <h3 id="ctxTitle" style="margin-bottom:14px">
@@ -621,9 +644,22 @@ let coverUrls = new Map();
 let playlistCoverUrls = new Map();
 const audio = document.getElementById('audio');
 let metadataLibWarningShown = false;
+let isUploading = false;
 
 /* ========== Иконки ========== */
 const ico = name => `<svg class="icon" viewBox="0 0 24 24"><use href="#i-${name}"/></svg>`;
+
+function truncate(str, max) {
+  return str.length > max ? str.slice(0, max - 1) + '…' : str;
+}
+
+/* ========== beforeunload при загрузке ========== */
+window.addEventListener('beforeunload', e => {
+  if (isUploading) {
+    e.preventDefault();
+    e.returnValue = 'Идёт загрузка файлов. Точно уйти?';
+  }
+});
 
 /* ========== Инициализация ========== */
 async function init() {
@@ -649,21 +685,48 @@ function saveState(extra = {}) {
 async function handleFiles(e) {
   const files = [...e.target.files];
   if (!files.length) return;
-  showToast(`Загрузка ${files.length} файл(ов)…`);
-  for (const file of files) {
+  isUploading = true;
+  const total = files.length;
+  let added = 0, skipped = 0, failed = 0;
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    showToast(`Загрузка ${i + 1} из ${total}: ${truncate(file.name, 25)}`);
+
+    if (file.size === 0) {
+      skipped++;
+      console.warn('[Плеер] Пропущен пустой файл:', file.name);
+      continue;
+    }
+    if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
+      skipped++;
+      console.warn('[Плеер] Пропущен не-медиа файл:', file.name, file.type);
+      continue;
+    }
+
     const id = 'tr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     const isVideo = file.type.startsWith('video');
     const track = {
-      id, name: file.name.replace(/\.[^.]+$/, ''),
+      id,
+      name: file.name.replace(/\.[^.]+$/, ''),
       type: isVideo ? 'video' : 'audio',
-      blob: file, mime: file.type, size: file.size,
-      addedAt: Date.now(), duration: 0,
+      blob: file,
+      mime: file.type,
+      size: file.size,
+      addedAt: Date.now(),
+      duration: 0,
     };
-    try { track.duration = await getDuration(file); } catch {}
+
+    try {
+      track.duration = await getDuration(file, 4000);
+    } catch (err) {
+      console.warn('[Плеер] Не удалось получить длительность:', file.name);
+    }
+
     try {
       if (!window.musicMetadata && !metadataLibWarningShown) {
         metadataLibWarningShown = true;
-        console.warn('[Плеер] Библиотека music-metadata не загружена — авто-обложки недоступны, но всё остальное работает.');
+        console.warn('[Плеер] music-metadata не загружена — авто-обложки недоступны');
       }
       const cover = await extractEmbeddedCover(file);
       if (cover) {
@@ -671,24 +734,60 @@ async function handleFiles(e) {
         coverUrls.set(id, URL.createObjectURL(cover));
       }
     } catch (err) { /* нет обложки — ок */ }
-    tracks.push(track);
-    await dbPut('tracks', track);
+
+    try {
+      await dbPut('tracks', track);
+      tracks.push(track);
+      added++;
+    } catch (err) {
+      failed++;
+      console.error('[Плеер] Ошибка сохранения файла:', file.name, err);
+      if (err && err.name === 'QuotaExceededError') {
+        showToast(`Не хватает места для «${truncate(file.name, 25)}». Освободите место и попробуйте снова.`);
+        break;
+      } else {
+        showToast(`Не удалось сохранить «${truncate(file.name, 25)}»`);
+      }
+    }
   }
+
+  isUploading = false;
   e.target.value = '';
   renderTracks();
-  showToast('Загружено');
+
+  const parts = [];
+  if (added) parts.push(`добавлено ${added}`);
+  if (skipped) parts.push(`пропущено ${skipped}`);
+  if (failed) parts.push(`ошибок ${failed}`);
+  showToast(added > 0
+    ? `Готово: ${parts.join(', ')}`
+    : skipped > 0 || failed > 0
+      ? `Ничего не добавлено (${parts.join(', ')})`
+      : 'Загружено');
 }
-function getDuration(file) {
+
+function getDuration(file, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const el = document.createElement(file.type.startsWith('video') ? 'video' : 'audio');
-    el.preload = 'metadata'; el.src = url;
-    const cleanup = () => URL.revokeObjectURL(url);
-    el.onloadedmetadata = () => { const d = el.duration; cleanup(); resolve(d); };
-    el.onerror = () => { cleanup(); reject(); };
-    setTimeout(() => { cleanup(); reject(); }, 8000);
+    el.preload = 'metadata';
+    el.src = url;
+    let settled = false;
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(url);
+    };
+    el.onloadedmetadata = () => {
+      const d = el.duration;
+      cleanup();
+      resolve(isFinite(d) ? d : 0);
+    };
+    el.onerror = () => { cleanup(); reject(new Error('metadata error')); };
+    setTimeout(() => { cleanup(); reject(new Error('timeout')); }, timeoutMs);
   });
 }
+
 async function extractEmbeddedCover(file) {
   if (!window.musicMetadata) return null;
   try {
@@ -731,7 +830,7 @@ function pickTrackCover(trackId) {
     renderTracks();
     if (currentTrackId === trackId) {
       updateNowPlaying();
-      setupMediaSession(); // обновить обложку в шторке
+      setupMediaSession();
     }
     showToast('Обложка обновлена');
   };
@@ -776,7 +875,7 @@ async function removePlaylistCover(plId) {
   showToast('Обложка убрана');
 }
 
-/* ========== Контекстное меню (универсальное) ========== */
+/* ========== Контекстное меню ========== */
 let ctxItems = [];
 function openCtx(title, items, icon = 'folder') {
   ctxItems = items;
@@ -784,7 +883,7 @@ function openCtx(title, items, icon = 'folder') {
   document.getElementById('ctxTitle').querySelector('use').setAttribute('href', `#i-${icon}`);
   const list = document.getElementById('ctxList');
   list.innerHTML = '';
-  items.forEach((it, i) => {
+  items.forEach((it) => {
     const row = document.createElement('div');
     row.className = 'move-row';
     row.style.cursor = 'pointer';
@@ -850,7 +949,6 @@ async function deletePlaylist(id) {
   if (!confirm('Удалить плейлист? Треки останутся во «Все треки».')) return;
   await dbDelete('playlists', id);
   playlists = playlists.filter(p => p.id !== id);
-  // отзываем URL всегда, а не только если он текущий
   if (playlistCoverUrls.has(id)) { URL.revokeObjectURL(playlistCoverUrls.get(id)); playlistCoverUrls.delete(id); }
   if (currentPlaylistId === id) { currentPlaylistId = 'all'; saveState(); }
   renderPlaylists(); renderTracks();
@@ -1036,7 +1134,6 @@ function renderTracks() {
         <button class="icon-btn danger" title="Удалить" onclick="event.stopPropagation(); deleteTrack('${t.id}')">${ico('trash')}</button>
       </div>`;
     row.onclick = () => playTrack(t.id, visible.map(x => x.id));
-    // Долгое нажатие на обложку трека → меню обложки (в т.ч. «Убрать обложку»)
     const coverEl = row.querySelector('.cover-wrap');
     let coverTimer;
     coverEl.ontouchstart = () => { coverTimer = setTimeout(() => openTrackCoverMenu(t.id), 600); };
@@ -1228,6 +1325,18 @@ audio.addEventListener('pause', () => { isPlaying = false; updateNowPlaying(); r
 audio.addEventListener('loadedmetadata', () => {
   document.getElementById('durTime').textContent = fmtTime(audio.duration);
 });
+audio.addEventListener('error', () => {
+  if (!currentTrackId) return;
+  const t = getTrackById(currentTrackId);
+  const msg = t
+    ? `Формат «${truncate(t.name, 25)}» не поддерживается браузером`
+    : 'Ошибка воспроизведения';
+  showToast(msg);
+  console.error('[Плеер] audio error:', audio.error, t);
+  isPlaying = false;
+  updateNowPlaying();
+  renderTracks();
+});
 
 /* ========== Media Session ========== */
 function setupMediaSession() {
@@ -1240,7 +1349,7 @@ function setupMediaSession() {
   navigator.mediaSession.metadata = new MediaMetadata({
     title: t.name,
     artist: currentPlaylistId === 'all' ? 'Все треки' : (playlists.find(p => p.id === currentPlaylistId)?.name || 'Плеер'),
-    album: 'Мой Плеер',
+    album: 'Музыкальный плеер',
     artwork,
   });
   navigator.mediaSession.setActionHandler('play', () => togglePlay());
@@ -1360,7 +1469,6 @@ async function togglePipControls() {
       pipWindow = null; updatePipButton();
       if (pipPollTimer) { clearInterval(pipPollTimer); pipPollTimer = null; }
     });
-    // Подстраховка: если pagehide не сработал, поллим .closed
     if (pipPollTimer) clearInterval(pipPollTimer);
     pipPollTimer = setInterval(() => {
       if (pipWindow && pipWindow.closed) {
